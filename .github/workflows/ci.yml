@@ -1,48 +1,85 @@
 name: Snip CI
 
-# When should GitHub run these checks?
 on:
   push:
     branches:
       - main
-
   pull_request:
     branches:
       - main
 
-# The workflow needs permission to read the repository.
 permissions:
   contents: read
 
 jobs:
   quality-checks:
-    name: Code Quality & Tests
+    name: Code Quality, Migrations & Tests
     runs-on: ubuntu-latest
 
-    steps:
-      # 1. Download our repository into GitHub's temporary machine.
-      - name: Checkout repository
-        uses: actions/checkout@v7
+    services:
+      postgres:
+        image: ghcr.io/pgmq/pg17-pgmq:latest
+        env:
+          POSTGRES_USER: snip
+          POSTGRES_PASSWORD: snip_test_password
+          POSTGRES_DB: snip
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U snip -d snip"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
 
-      # 2. Install uv and Python.
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      APP_NAME: Snip
+      BASE_URL: http://localhost:8000
+      DATABASE_URL: postgresql+asyncpg://snip:snip_test_password@localhost:5432/snip
+      REDIS_URL: redis://localhost:6379/0
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      MAIL_FROM: Snip <noreply@snip.local>
+      LOG_LEVEL: INFO
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
           enable-cache: true
 
-      # 3. Install dependencies from uv.lock.
       - name: Install dependencies
         run: uv sync --locked --all-groups
 
-      # 4. Check Python code for linting issues.
-      - name: Run Ruff
+      - name: Run Ruff lint
         run: uv run ruff check .
 
-      # 5. Enforce our modular architecture rules.
+      - name: Run Ruff format check
+        run: uv run ruff format --check .
+
       - name: Run import-linter
         run: uv run lint-imports
 
-      # 6. Run automated tests.
-      - name: Run tests
-        run: uv run python -m pytest
+      - name: Run database migrations
+        run: uv run alembic upgrade head
+
+      - name: Run test suite
+        run: uv run pytest -v
+
+      - name: Build production Docker image
+        run: docker build -t snip:ci-${{ github.sha }} .

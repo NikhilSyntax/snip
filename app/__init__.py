@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from snip!")
+"""Snip URL shortener application package."""

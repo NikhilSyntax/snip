@@ -1,0 +1,146 @@
+x-app-env: &app-env
+  APP_NAME: Snip
+  BASE_URL: http://localhost:8000
+  DATABASE_URL: postgresql+asyncpg://snip:snip_dev_password@db:5432/snip
+  REDIS_URL: redis://redis:6379/0
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  MAIL_FROM: Snip <no-reply@snip.local>
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  OLLY_CONSOLE: ${OLLY_CONSOLE:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+  OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
+
+services:
+  # PostgreSQL database (with pgmq extension pre-installed)
+  db:
+    image: ghcr.io/pgmq/pg17-pgmq:latest
+    container_name: snip-db
+    environment:
+      POSTGRES_USER: snip
+      POSTGRES_PASSWORD: snip_dev_password
+      POSTGRES_DB: snip
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snip -d snip"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Redis cache & rate-limit counters
+  redis:
+    image: redis:7-alpine
+    container_name: snip-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Local email inbox for verification & password resets
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: snip-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP: where auth worker sends emails
+      - "8025:8025" # Web UI: where you inspect emails
+
+  # One-shot Alembic database migrations
+  migrate:
+    image: snip:latest
+    build: .
+    command: alembic upgrade head
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: snip-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # FastAPI HTTP API server
+  api:
+    image: snip:latest
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: snip-api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Scalable background worker for click telemetry & link stats
+  analytics-worker:
+    image: snip:latest
+    build: .
+    command: python -m app.modules.analytics.worker
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: snip-analytics-worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # Background worker for signed webhook deliveries & retries
+  webhook-worker:
+    image: snip:latest
+    build: .
+    command: python -m app.modules.webhooks.worker
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: snip-webhook-worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # Background worker for auth emails & expired session/token cleanup
+  email-worker:
+    image: snip:latest
+    build: .
+    command: python -m app.modules.auth.worker
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: snip-email-worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

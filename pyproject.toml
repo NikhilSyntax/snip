@@ -6,9 +6,23 @@ description = "A simple URL shortener backend"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "email-validator>=2.3.0",
     "fastapi[standard]>=0.162.0",
+    "httpx>=0.28.1",
+    "opentelemetry-api>=1.45.2",
+    "opentelemetry-exporter-otlp>=1.45.2",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+    "opentelemetry-instrumentation-redis>=0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
+    "opentelemetry-sdk>=1.45.2",
+    "pwdlib[argon2]>=0.3.1",
     "pydantic-settings>=2.16.2",
+    "redis>=8.2.0",
     "scalar-fastapi>=1.9.1",
+    "sqlalchemy[asyncio]>=2.1.8",
 ]
 
 [build-system]
@@ -41,6 +55,8 @@ select = [
     "B",    # flake8-bugbear: catches common mistakes
     "UP",   # pyupgrade: modern Python syntax
 ]
+# FastAPI uses Depends(...) in function default values
+ignore = ["B008"]
 
 [tool.ruff.format]
 # Use double quotes for strings

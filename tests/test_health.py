@@ -1,10 +1,8 @@
-
 # Import FastAPI's testing tool
 from fastapi.testclient import TestClient
 
 # Import our actual FastAPI application
 from app.main import app
-
 
 # Create a test client using our application
 client = TestClient(app)

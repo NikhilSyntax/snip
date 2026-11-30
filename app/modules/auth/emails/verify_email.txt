@@ -1,0 +1,13 @@
+Hello,
+
+Welcome to Snip!
+
+Please verify your email address by clicking the link below:
+{verification_link}
+
+Alternatively, you can manually enter your verification token:
+{token}
+
+This token expires in 24 hours.
+If you did not create a Snip account, you can safely ignore this email.
+

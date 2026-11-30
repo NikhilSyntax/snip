@@ -1,0 +1,16 @@
+.neon
+node_modules/
+
+# Python / uv / pytest / ruff
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Environment files & local scratch artifacts
+.env
+.env.*
+!.env.example
+cookies.txt

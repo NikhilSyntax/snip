@@ -1,0 +1,110 @@
+[importlinter]
+root_package = app
+
+[importlinter:contract:1]
+name = Forbid links from importing auth internals
+type = forbidden
+source_modules =
+    app.modules.links
+forbidden_modules =
+    app.modules.auth.service
+    app.modules.auth.repository
+    app.modules.auth.models
+allow_indirect_imports = true
+
+[importlinter:contract:2]
+name = Forbid auth from importing links internals
+type = forbidden
+source_modules =
+    app.modules.auth
+forbidden_modules =
+    app.modules.links.service
+    app.modules.links.repository
+    app.modules.links.models
+allow_indirect_imports = true
+
+[importlinter:contract:3]
+name = Forbid links from importing users internals
+type = forbidden
+source_modules =
+    app.modules.links
+forbidden_modules =
+    app.modules.users.service
+    app.modules.users.repository
+    app.modules.users.models
+allow_indirect_imports = true
+
+[importlinter:contract:4]
+name = Forbid users from importing links internals
+type = forbidden
+source_modules =
+    app.modules.users
+forbidden_modules =
+    app.modules.links.service
+    app.modules.links.repository
+    app.modules.links.models
+allow_indirect_imports = true
+
+[importlinter:contract:5]
+name = Forbid links from importing analytics internals
+type = forbidden
+source_modules =
+    app.modules.links
+forbidden_modules =
+    app.modules.analytics.service
+    app.modules.analytics.repository
+    app.modules.analytics.models
+allow_indirect_imports = true
+
+[importlinter:contract:6]
+name = Forbid analytics from importing other module internals
+type = forbidden
+source_modules =
+    app.modules.analytics
+forbidden_modules =
+    app.modules.links.service
+    app.modules.links.repository
+    app.modules.links.models
+    app.modules.auth.service
+    app.modules.auth.repository
+    app.modules.auth.models
+    app.modules.users.service
+    app.modules.users.repository
+    app.modules.users.models
+    app.modules.webhooks.service
+    app.modules.webhooks.repository
+    app.modules.webhooks.models
+allow_indirect_imports = true
+
+[importlinter:contract:7]
+name = Forbid webhooks from importing other module internals
+type = forbidden
+source_modules =
+    app.modules.webhooks
+forbidden_modules =
+    app.modules.links.service
+    app.modules.links.repository
+    app.modules.links.models
+    app.modules.auth.service
+    app.modules.auth.repository
+    app.modules.auth.models
+    app.modules.users.service
+    app.modules.users.repository
+    app.modules.users.models
+    app.modules.analytics.service
+    app.modules.analytics.repository
+    app.modules.analytics.models
+allow_indirect_imports = true
+
+[importlinter:contract:8]
+name = Forbid other modules from importing webhooks internals
+type = forbidden
+source_modules =
+    app.modules.links
+    app.modules.auth
+    app.modules.users
+forbidden_modules =
+    app.modules.webhooks.service
+    app.modules.webhooks.repository
+    app.modules.webhooks.models
+allow_indirect_imports = true
